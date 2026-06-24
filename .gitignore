@@ -1,0 +1,7 @@
+# Ignore simulation outputs and waveforms
+*.vcd
+*.fsdb
+*.vvp
+*.log
+*_temp.v
+*_temp.sv

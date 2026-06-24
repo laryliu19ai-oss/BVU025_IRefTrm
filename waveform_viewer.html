@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Antigravity 混合訊號 VCD 波形分析器</title>
+    <!-- Premium Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg-primary: #080c14;
+            --bg-secondary: #0f1624;
+            --bg-tertiary: #172237;
+            --accent: #6366f1;
+            --accent-glow: rgba(99, 102, 241, 0.4);
+            --sig-high: #10b981;
+            --sig-high-glow: rgba(16, 185, 129, 0.1);
+            --sig-low: #ef4444;
+            --sig-low-glow: rgba(239, 68, 68, 0.1);
+            --sig-x: #f59e0b;
+            --text-main: #f3f4f6;
+            --text-muted: #9ca3af;
+            --grid-line: rgba(255, 255, 255, 0.04);
+            --border: rgba(255, 255, 255, 0.08);
+            --cursor-color: #f59e0b;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-primary);
+            color: var(--text-main);
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow-x: hidden;
+        }
+
+        header {
+            background-color: var(--bg-secondary);
+            border-bottom: 1px solid var(--border);
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+        }
+
+        .logo-section {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .logo-icon {
+            width: 36px;
+            height: 36px;
+            background: linear-gradient(135deg, #818cf8, var(--accent));
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            font-size: 1.3rem;
+            color: #fff;
+            box-shadow: 0 0 20px var(--accent-glow);
+        }
+
+        .logo-text h1 {
+            font-size: 1.15rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            background: linear-gradient(to right, #ffffff, #cbd5e1);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .logo-text p {
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            margin-top: 1px;
+            font-family: 'Fira Code', monospace;
+        }
+
+        .header-actions {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+
+        .btn {
+            background-color: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            color: var(--text-main);
+            padding: 0.5rem 1.25rem;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.85rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .btn:hover {
+            background-color: var(--accent);
+            border-color: var(--accent);
+            box-shadow: 0 0 15px var(--accent-glow);
+            transform: translateY(-1px);
+        }
+
+        .file-input-wrapper {
+            position: relative;
+            overflow: hidden;
+        }
+
+        .file-input-wrapper input[type="file"] {
+            position: absolute;
+            top: 0;
+            right: 0;
+            min-width: 100%;
+            min-height: 100%;
+            font-size: 100px;
+            text-align: right;
+            opacity: 0;
+            outline: none;
+            cursor: pointer;
+            display: block;
+        }
+
+        .info-pill {
+            background-color: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border);
+            padding: 0.4rem 0.8rem;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            font-family: 'Fira Code', monospace;
+        }
+
+        main {
+            flex: 1;
+            padding: 2rem;
+            max-width: 1600px;
+            width: 100%;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        .card {
+            background-color: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 1.5rem;
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .dashboard-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 1rem;
+        }
+
+        /* Waveform Workspace Styling */
+        .waveform-workspace {
+            position: relative;
+            background-color: var(--bg-primary);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        .waveform-grid {
+            display: grid;
+            grid-template-columns: 240px 1fr;
+            position: relative;
+        }
+
+        /* Signal Info Panel (Left) */
+        .signal-names-panel {
+            border-right: 1px solid var(--border);
+            background-color: var(--bg-secondary);
+            display: flex;
+            flex-direction: column;
+            padding-top: 40px; /* offset for time-axis */
+            z-index: 5;
+        }
+
+        .signal-name-row {
+            height: 60px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding: 0 1.25rem;
+            border-bottom: 1px solid var(--grid-line);
+            transition: background-color 0.15s ease;
+        }
+
+        .signal-name-row:hover {
+            background-color: var(--bg-tertiary);
+        }
+
+        .signal-label {
+            font-weight: 600;
+            font-size: 0.85rem;
+            color: var(--text-main);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .signal-label::before {
+            content: '';
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background-color: var(--accent);
+            flex-shrink: 0;
+        }
+
+        .signal-val-disp {
+            font-size: 0.75rem;
+            font-family: 'Fira Code', monospace;
+            margin-top: 3px;
+            color: var(--text-muted);
+            font-weight: bold;
+        }
+
+        /* Waveform Display Panel (Right) */
+        .waveform-display-scroll {
+            position: relative;
+            overflow-x: auto;
+            overflow-y: hidden;
+        }
+
+        .time-axis {
+            height: 40px;
+            border-bottom: 1px solid var(--border);
+            position: relative;
+            background-color: var(--bg-secondary);
+        }
+
+        .time-tick {
+            position: absolute;
+            bottom: 0;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.7rem;
+            color: var(--text-muted);
+        }
+
+        .time-tick::after {
+            content: '';
+            width: 1px;
+            height: 6px;
+            background-color: var(--border);
+            margin-top: 4px;
+        }
+
+        .wave-canvas-container {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .wave-row {
+            height: 60px;
+            position: relative;
+            border-bottom: 1px solid var(--grid-line);
+        }
+
+        .wave-svg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            pointer-events: none;
+        }
+
+        /* Cursor / Interactive Overlays */
+        .interactive-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+            cursor: crosshair;
+        }
+
+        .cursor-line {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 1px;
+            background-color: var(--cursor-color);
+            pointer-events: none;
+            display: none;
+            box-shadow: 0 0 8px var(--cursor-color);
+            z-index: 8;
+        }
+
+        .cursor-tooltip {
+            position: absolute;
+            top: 5px;
+            transform: translateX(-50%);
+            background-color: var(--bg-tertiary);
+            border: 1px solid var(--cursor-color);
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-family: 'Fira Code', monospace;
+            color: var(--text-main);
+            pointer-events: none;
+            display: none;
+            z-index: 9;
+            white-space: nowrap;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.6);
+        }
+
+        /* Empty State */
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 5rem 2rem;
+            color: var(--text-muted);
+            text-align: center;
+            gap: 1.25rem;
+        }
+
+        .empty-icon {
+            font-size: 3rem;
+            opacity: 0.5;
+        }
+
+        /* Footer */
+        footer {
+            text-align: center;
+            padding: 2rem;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            border-top: 1px solid var(--border);
+            background-color: var(--bg-secondary);
+            margin-top: auto;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="logo-section">
+            <div class="logo-icon">V</div>
+            <div class="logo-text">
+                <h1>Antigravity 波形分析器</h1>
+                <p>Mixed-Signal Interactive Waveform Analyzer</p>
+            </div>
+        </div>
+        <div class="header-actions">
+            <div class="info-pill" id="file-name-pill">請載入波形檔</div>
+            <div class="btn file-input-wrapper">
+                <span>📁 選擇 VCD 檔案</span>
+                <input type="file" id="vcd-file-loader" accept=".vcd">
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <div class="card">
+            <div class="dashboard-header">
+                <div>
+                    <h2 style="font-size: 1.2rem; font-weight: 700;">Logic Level Analyzer</h2>
+                    <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 4px;">請選擇並載入產生的波型檔案（例如 sim.vcd 或 wave.vcd），將滑鼠滑過波形區域即可進行游標時間點測量。</p>
+                </div>
+                <div class="info-pill" id="timescale-pill">Timescale: -</div>
+            </div>
+
+            <!-- Waveform Workspace -->
+            <div class="waveform-workspace" id="workspace" style="display: none;">
+                <!-- Cursor line -->
+                <div class="cursor-line" id="cursor-line"></div>
+                <div class="cursor-tooltip" id="cursor-tooltip">0.00 ns</div>
+
+                <div class="waveform-grid">
+                    <!-- Left: Signal Labels -->
+                    <div class="signal-names-panel" id="signal-names-panel">
+                        <!-- Filled by JS -->
+                    </div>
+
+                    <!-- Right: Waveforms area -->
+                    <div class="waveform-display-scroll" id="waveform-scroll-container">
+                        <!-- Top: Time axis ticks -->
+                        <div class="time-axis" id="time-axis">
+                            <!-- Filled by JS -->
+                        </div>
+
+                        <!-- Content: SVGs representing waveforms -->
+                        <div class="wave-canvas-container" id="wave-canvas-container">
+                            <!-- Filled by JS -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Empty State -->
+            <div class="empty-state" id="empty-state">
+                <div class="empty-icon">📊</div>
+                <div>
+                    <h3>尚未載入 VCD 波形數據</h3>
+                    <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 6px;">點擊右上方按鈕載入專案中的 <b>sim.vcd</b> 或 <b>wave.vcd</b> 開始進行信號分析。</p>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer>
+        <p>Antigravity Waveform Engine • Created by Google DeepMind Advanced Agentic Coding team</p>
+    </footer>
+
+    <script>
+        let activeData = null;
+
+        // UI references
+        const fileLoader = document.getElementById("vcd-file-loader");
+        const fileNamePill = document.getElementById("file-name-pill");
+        const timescalePill = document.getElementById("timescale-pill");
+        const workspace = document.getElementById("workspace");
+        const emptyState = document.getElementById("empty-state");
+        const signalNamesPanel = document.getElementById("signal-names-panel");
+        const waveCanvasContainer = document.getElementById("wave-canvas-container");
+        const timeAxis = document.getElementById("time-axis");
+        const scrollContainer = document.getElementById("waveform-scroll-container");
+        const cursorLine = document.getElementById("cursor-line");
+        const cursorTooltip = document.getElementById("cursor-tooltip");
+
+        fileLoader.addEventListener("change", (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            fileNamePill.textContent = `File: ${file.name}`;
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                const text = evt.target.result;
+                const parsed = parseVCD(text);
+                if (parsed && parsed.signals.length > 0) {
+                    activeData = parsed;
+                    timescalePill.textContent = `Timescale: ${parsed.timescale}`;
+                    emptyState.style.display = "none";
+                    workspace.style.display = "block";
+                    renderWaveforms();
+                } else {
+                    alert("無法解析此 VCD 檔案。請確認該檔案為標準的 VCD 格式，且包含變化的數位訊號。");
+                }
+            };
+            reader.readAsText(file);
+        });
+
+        // Robust generic VCD parser supporting multiple logic states
+        function parseVCD(vcdText) {
+            try {
+                const lines = vcdText.split("\n");
+                let timescale = "1 ns";
+                const signalsMap = {}; // symbol -> { name, values: [] }
+                let currentTime = 0;
+                let maxTime = 0;
+
+                for (let i = 0; i < lines.length; i++) {
+                    const line = lines[i].trim();
+                    if (!line) continue;
+
+                    if (line.startsWith("$timescale")) {
+                        let scaleLine = "";
+                        while (true) {
+                            const nextLine = lines[++i].trim();
+                            scaleLine += " " + nextLine;
+                            if (nextLine.includes("$end")) break;
+                        }
+                        timescale = scaleLine.replace("$end", "").trim();
+                    } else if (line.startsWith("$var")) {
+                        const parts = line.split(/\s+/);
+                        // format: $var wire 1 ! name $end  or $var reg 1 " name $end
+                        const symbol = parts[3];
+                        const name = parts[4];
+                        signalsMap[symbol] = {
+                            name: name,
+                            values: []
+                        };
+                    } else if (line.startsWith("#")) {
+                        currentTime = parseInt(line.substring(1), 10);
+                        if (currentTime > maxTime) maxTime = currentTime;
+                    } else if (line.startsWith("$dumpvars") || line.startsWith("$end")) {
+                        // ignore header keywords
+                    } else {
+                        // Value changes like "0!" or "1"" or "x#"
+                        const valChar = line.charAt(0);
+                        if (valChar === '0' || valChar === '1' || valChar === 'x' || valChar === 'z' || valChar === 'X' || valChar === 'Z') {
+                            const symbol = line.substring(1).trim();
+                            if (signalsMap[symbol]) {
+                                signalsMap[symbol].values.push({
+                                    time: currentTime,
+                                    val: valChar.toUpperCase()
+                                });
+                            }
+                        }
+                    }
+                }
+
+                const signals = [];
+                for (const key in signalsMap) {
+                    const sig = signalsMap[key];
+                    if (sig.values.length > 0) {
+                        // Make sure time 0 has an initial value
+                        if (sig.values[0].time > 0) {
+                            sig.values.unshift({ time: 0, val: sig.values[0].val });
+                        }
+                        // Fill boundary state up to maxTime
+                        const lastVal = sig.values[sig.values.length - 1].val;
+                        if (sig.values[sig.values.length - 1].time < maxTime) {
+                            sig.values.push({ time: maxTime, val: lastVal });
+                        }
+                        signals.push(sig);
+                    }
+                }
+
+                return {
+                    timescale: timescale,
+                    maxTime: maxTime || 1000,
+                    signals: signals
+                };
+            } catch (err) {
+                console.error(err);
+                return null;
+            }
+        }
+
+        // Render SVG waveforms
+        function renderWaveforms() {
+            if (!activeData) return;
+
+            signalNamesPanel.innerHTML = "";
+            waveCanvasContainer.innerHTML = "";
+
+            const canvasWidth = Math.max(scrollContainer.clientWidth, 1200);
+            const paddingLeft = 20;
+            const paddingRight = 20;
+            const drawWidth = canvasWidth - paddingLeft - paddingRight;
+
+            // 1. Render time ticks
+            timeAxis.innerHTML = "";
+            timeAxis.style.width = `${canvasWidth}px`;
+            waveCanvasContainer.style.width = `${canvasWidth}px`;
+
+            const maxTime = activeData.maxTime;
+            const step = Math.ceil(maxTime / 10);
+            for (let t = 0; t <= maxTime; t += step) {
+                const pct = (t / maxTime) * 100;
+                const tick = document.createElement("div");
+                tick.className = "time-tick";
+                tick.style.left = `calc(${pct}% * ${drawWidth / canvasWidth} + ${paddingLeft}px)`;
+                tick.innerHTML = `<span>${t}</span>`;
+                timeAxis.appendChild(tick);
+            }
+
+            // 2. Render each signal label and SVG wave
+            activeData.signals.forEach((sig, index) => {
+                // Left Name Row
+                const nameRow = document.createElement("div");
+                nameRow.className = "signal-name-row";
+                nameRow.innerHTML = `
+                    <div class="signal-label" title="${sig.name}">${sig.name}</div>
+                    <div class="signal-val-disp" id="val-disp-${index}">Value: -</div>
+                `;
+                signalNamesPanel.appendChild(nameRow);
+
+                // Right Wave Row
+                const waveRow = document.createElement("div");
+                waveRow.className = "wave-row";
+                waveRow.innerHTML = `
+                    <svg class="wave-svg" id="svg-${index}" width="${canvasWidth}" height="60"></svg>
+                `;
+                waveCanvasContainer.appendChild(waveRow);
+
+                // Draw path into SVG
+                drawSvgPath(`svg-${index}`, sig.values, maxTime, drawWidth, paddingLeft);
+            });
+
+            // 3. Add transparent interactive overlay
+            const overlay = document.createElement("div");
+            overlay.className = "interactive-overlay";
+            overlay.style.width = `${canvasWidth}px`;
+            waveCanvasContainer.appendChild(overlay);
+
+            // Setup tracking events on the overlay
+            overlay.addEventListener("mousemove", (e) => {
+                const rect = overlay.getBoundingClientRect();
+                const mouseX = e.clientX - rect.left;
+
+                let activeX = mouseX;
+                if (activeX < paddingLeft) activeX = paddingLeft;
+                if (activeX > canvasWidth - paddingRight) activeX = canvasWidth - paddingRight;
+
+                // Show vertical cursor line
+                cursorLine.style.display = "block";
+                cursorLine.style.left = `${activeX + 240}px`; // 240px offset for Left Names panel
+
+                // Compute time
+                const relX = activeX - paddingLeft;
+                const ratio = Math.max(0, Math.min(1, relX / drawWidth));
+                const simTime = ratio * maxTime;
+
+                // Show tooltip
+                cursorTooltip.style.display = "block";
+                cursorTooltip.style.left = `${activeX + 240}px`;
+                cursorTooltip.textContent = `${simTime.toFixed(2)} ${activeData.timescale}`;
+
+                // Update signal display values
+                activeData.signals.forEach((sig, idx) => {
+                    const val = getSignalValueAtTime(sig.values, simTime);
+                    const labelDisp = document.getElementById(`val-disp-${idx}`);
+                    if (labelDisp) {
+                        labelDisp.textContent = `Value: ${val}`;
+                        if (val === '1') {
+                            labelDisp.style.color = "var(--sig-high)";
+                        } else if (val === '0') {
+                            labelDisp.style.color = "var(--sig-low)";
+                        } else {
+                            labelDisp.style.color = "var(--sig-x)";
+                        }
+                    }
+                });
+            });
+
+            overlay.addEventListener("mouseleave", () => {
+                cursorLine.style.display = "none";
+                cursorTooltip.style.display = "none";
+                activeData.signals.forEach((sig, idx) => {
+                    const labelDisp = document.getElementById(`val-disp-${idx}`);
+                    if (labelDisp) {
+                        labelDisp.textContent = "Value: -";
+                        labelDisp.style.color = "var(--text-muted)";
+                    }
+                });
+            });
+        }
+
+        // Fetch logical value at probed time
+        function getSignalValueAtTime(values, time) {
+            let activeVal = values[0].val;
+            for (let i = 0; i < values.length; i++) {
+                if (values[i].time <= time) {
+                    activeVal = values[i].val;
+                } else {
+                    break;
+                }
+            }
+            return activeVal;
+        }
+
+        // Draw SVG trace
+        function drawSvgPath(svgId, values, maxTime, drawWidth, paddingLeft) {
+            const svg = document.getElementById(svgId);
+            const hHigh = 12;
+            const hLow = 48;
+            const hX = 30; // height for X state
+
+            let pathD = "";
+            let fillPathD = "";
+
+            for (let i = 0; i < values.length; i++) {
+                const pt = values[i];
+                const x = paddingLeft + (pt.time / maxTime) * drawWidth;
+                
+                let y = hLow;
+                if (pt.val === '1') y = hHigh;
+                else if (pt.val === '0') y = hLow;
+                else y = hX;
+
+                if (i === 0) {
+                    pathD += `M ${x} ${y}`;
+                } else {
+                    const prevX = paddingLeft + (values[i-1].time / maxTime) * drawWidth;
+                    let prevY = hLow;
+                    if (values[i-1].val === '1') prevY = hHigh;
+                    else if (values[i-1].val === '0') prevY = hLow;
+                    else prevY = hX;
+
+                    pathD += ` L ${x} ${prevY} L ${x} ${y}`;
+                }
+            }
+
+            // Fill area below trace line for aesthetic layout
+            fillPathD = pathD + ` L ${paddingLeft + drawWidth} ${hLow} L ${paddingLeft} ${hLow} Z`;
+
+            // SVG path rendering
+            const fillElement = document.createElementNS("http://www.w3.org/2000/svg", "path");
+            fillElement.setAttribute("d", fillPathD);
+            fillElement.setAttribute("fill", "rgba(99, 102, 241, 0.03)");
+            svg.appendChild(fillElement);
+
+            const lineElement = document.createElementNS("http://www.w3.org/2000/svg", "path");
+            lineElement.setAttribute("d", pathD);
+            lineElement.setAttribute("stroke", "#6366f1");
+            lineElement.setAttribute("stroke-width", "2.5");
+            lineElement.setAttribute("fill", "none");
+            lineElement.setAttribute("stroke-linejoin", "round");
+            svg.appendChild(lineElement);
+        }
+    </script>
+</body>
+</html>
